@@ -1,11 +1,10 @@
 package com.ntros.sim.exec;
 
-import com.ntros.FineGrainedLifecycle;
-import com.ntros.clock.SimulationLoopContext;
+import com.ntros.ModifiableLifecycle;
 import com.ntros.clock.TickingClock;
 import com.ntros.world.World;
 
-public class SimLoop implements FineGrainedLifecycle, Runnable {
+public class SimLoop implements ModifiableLifecycle, Runnable {
   /// Sim time constants
   private static final long NANOS_PER_TICK = 100_000_000L; // 10 ticks/sec @ 1×
   private static final int MAX_CATCHUP = 8;
@@ -13,21 +12,19 @@ public class SimLoop implements FineGrainedLifecycle, Runnable {
   ///  sim control + fast-forward mechanics
   private volatile double speed = 1.0; // 0 = paused; <0 unused
   private volatile boolean maxSpeed = false; // true = unthrottled
-  private volatile boolean running = true;
 
-  private final Thread worker;
   private final World world;
   private final TickingClock clock;
+  private final CancellationToken token;
 
-  public SimLoop(SimulationLoopContext context) {
-    if (context.world() == null || context.clock() == null) {
-      throw new IllegalArgumentException(String.format("Invalid config: context=%s", context));
+  public SimLoop(World world, TickingClock clock, CancellationToken token) {
+    if (world == null || clock == null) {
+      throw new IllegalArgumentException(
+          String.format("Invalid config: world=%s, clock=%s", world, clock));
     }
-
-    this.world = context.world();
-    this.clock = context.clock();
-
-    worker = new Thread(this, "simloop");
+    this.world = world;
+    this.clock = clock;
+    this.token = token;
   }
 
   // TODO: add publishing mechanism
@@ -36,7 +33,7 @@ public class SimLoop implements FineGrainedLifecycle, Runnable {
     long last = System.nanoTime();
     double accumulator = 0;
 
-    while (running) {
+    while (!token.isCancellationRequested()) {
       long now = System.nanoTime();
 
       if (maxSpeed) {
@@ -44,7 +41,7 @@ public class SimLoop implements FineGrainedLifecycle, Runnable {
         // ignore wall time
         // publish only a throttled view of the world, not every single update
         // run a fixed budget of ticks
-        for (int i = 0; i < 1000 && running; i++) {
+        for (int i = 0; i < 1000 && !token.isCancellationRequested(); i++) {
           // world.step(); update world
           clock.tick();
         }
@@ -74,22 +71,12 @@ public class SimLoop implements FineGrainedLifecycle, Runnable {
       last = now;
       // sleep the thread for a short time so no busy spin
       if (!trySleep()) {
-        running = false; // sleep failed, exit sim gracefully
+        token.cancel(); // sleep failed, exit sim gracefully
       }
     }
   }
 
   /// Sim control
-  @Override
-  public void start() {
-    worker.start();
-  }
-
-  @Override
-  public void awaitTermination() throws InterruptedException {
-    running = false;
-    worker.join();
-  }
 
   @Override
   public void pause() {

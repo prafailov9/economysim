@@ -3,7 +3,7 @@ package com.ntros.world.grid;
 import com.ntros.world.cell.Terrain;
 import com.ntros.world.cell.Zone;
 
-public class Grid2d implements Grid {
+public class Matrix2D implements Matrix {
 
   private static final Terrain[] TERRAIN_VALUES = Terrain.values();
   private static final Zone[] ZONE_VALUES = Zone.values();
@@ -14,8 +14,10 @@ public class Grid2d implements Grid {
   private final byte[] zones;
   private final float[] landValues;
   private final int[] buildings;
+  private final float[] elevations;
+  private final float[] rawElevations;
 
-  public Grid2d(int width, int height) {
+  public Matrix2D(int width, int height) {
     this.width = width;
     this.height = height;
     int n = width * height;
@@ -24,7 +26,8 @@ public class Grid2d implements Grid {
     zones = new byte[n];
     landValues = new float[n];
     buildings = new int[n];
-
+    elevations = new float[n];
+    rawElevations = new float[n];
     java.util.Arrays.fill(buildings, -1);
   }
 
@@ -39,7 +42,7 @@ public class Grid2d implements Grid {
   }
 
   @Override
-  public int index(int x, int y) {
+  public int idx(int x, int y) {
     return y * width + x;
   }
 
@@ -50,46 +53,66 @@ public class Grid2d implements Grid {
 
   @Override
   public Terrain terrain(int x, int y) {
-    return TERRAIN_VALUES[terrains[index(x, y)]];
+    return TERRAIN_VALUES[terrains[idx(x, y)]];
   }
 
   @Override
   public void setTerrain(int x, int y, Terrain t) {
-    terrains[index(x, y)] = (byte) t.ordinal();
+    terrains[idx(x, y)] = (byte) t.ordinal();
+  }
+
+  @Override
+  public float rawElevation(int x, int y) {
+    return rawElevations[idx(x, y)];
+  }
+
+  @Override
+  public float visualElevation(int x, int y) {
+    return elevations[idx(x, y)];
+  }
+
+  @Override
+  public void setRawElevation(int x, int y, float raw) {
+    rawElevations[idx(x, y)] = raw;
+  }
+
+  @Override
+  public void setVisualElevation(int x, int y, float height) {
+    elevations[idx(x, y)] = height;
   }
 
   @Override
   public Zone zone(int x, int y) {
-    return ZONE_VALUES[zones[index(x, y)]];
+    return ZONE_VALUES[zones[idx(x, y)]];
   }
 
   @Override
   public void setZone(int x, int y, Zone z) {
-    zones[index(x, y)] = (byte) z.ordinal();
+    zones[idx(x, y)] = (byte) z.ordinal();
   }
 
   @Override
   public float landValue(int x, int y) {
-    return landValues[index(x, y)];
+    return landValues[idx(x, y)];
   }
 
   @Override
   public void setLandValue(int x, int y, float v) {
-    landValues[index(x, y)] = v;
+    landValues[idx(x, y)] = v;
   }
 
   @Override
   public int buildingId(int x, int y) {
-    return buildings[index(x, y)];
+    return buildings[idx(x, y)];
   }
 
   @Override
   public void setBuildingId(int x, int y, int id) {
-    buildings[index(x, y)] = id;
+    buildings[idx(x, y)] = id;
   }
 
   @Override
   public boolean hasBuilding(int x, int y) {
-    return buildings[index(x, y)] >= 0;
+    return buildings[idx(x, y)] >= 0;
   }
 }

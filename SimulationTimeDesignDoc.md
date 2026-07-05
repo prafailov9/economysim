@@ -120,7 +120,7 @@ This is the operations-research approach (queueing systems, factories, SimPy). A
 
 - ✅ Brilliant when events are **sparse** and timescales vary wildly (a transaction = ms, a career = years). No wasted cycles.
 - ✅ Fast-forward is basically free.
-- ❌ **Continuous things are awkward** — grid movement and gradual need-decay don't have discrete "moments." You either chop them into many small events (losing the efficiency advantage) or compute them lazily/analytically on query.
+- ❌ **Continuous things are awkward** — matrix movement and gradual need-decay don't have discrete "moments." You either chop them into many small events (losing the efficiency advantage) or compute them lazily/analytically on query.
 - ❌ Your headline requirement — *"observe every citizen at each point in time"* — is hard here. Between events a citizen's state is *implicit*; "where is #4172 right now, mid-walk?" needs interpolation or lazy evaluation.
 - ⚠️ Determinism needs careful **tie-breaking** of simultaneous events (the `seq` field above gives a stable order).
 
@@ -128,7 +128,7 @@ This is the operations-research approach (queueing systems, factories, SimPy). A
 
 ### E. Hybrid: tick heartbeat + event queue ⭐⭐ (recommended)
 
-Use **(C)** as the heartbeat for everything continuous and observable — grid movement, need decay, rendering, "show me everyone right now." Layer **(D)** on top for discrete, far-apart future events — *"shift ends at T,"* *"rent due at T,"* *"shop restocks at T,"* *"citizen wakes at T."* Each tick, after advancing the clock, you drain any events that have come due.
+Use **(C)** as the heartbeat for everything continuous and observable — matrix movement, need decay, rendering, "show me everyone right now." Layer **(D)** on top for discrete, far-apart future events — *"shift ends at T,"* *"rent due at T,"* *"shop restocks at T,"* *"citizen wakes at T."* Each tick, after advancing the clock, you drain any events that have come due.
 
 ```java
 void step() {
@@ -141,7 +141,7 @@ void step() {
 
     // 2) continuous per-tick updates
     for (Citizen c : activeCitizens) {
-        c.moveOneTick(grid);
+        c.moveOneTick(matrix);
         c.decayNeeds();
         c.actIfIdle();         // free-time decisions based on capital, needs, goals
     }
@@ -194,7 +194,7 @@ Pick a baseline that makes a day watchable. For example **1 sim-minute per real-
 
 Make the canonical clock a `long` counting **ticks**, not a `double` of seconds and *never* a wall-clock timestamp. Integers don't accumulate floating-point drift, they serialize exactly, and equality/ordering is exact.
 
-Choose a base resolution equal to **the finest cadence any per-tick behavior must be observed at**, then derive everything coarser from it. If you want smooth grid movement, a fine base (e.g., 1 tick = 1 sim-second) plus visual interpolation works well; if minute-granular movement is acceptable, 1 tick = 1 sim-minute keeps the loop cheaper.
+Choose a base resolution equal to **the finest cadence any per-tick behavior must be observed at**, then derive everything coarser from it. If you want smooth matrix movement, a fine base (e.g., 1 tick = 1 sim-second) plus visual interpolation works well; if minute-granular movement is acceptable, 1 tick = 1 sim-minute keeps the loop cheaper.
 
 ```java
 public final class SimClock {
@@ -317,7 +317,7 @@ If touching every citizen every tick gets expensive, split them across `k` ticks
 int k = 4;
 long phase = clock.tick() % k;
 for (Citizen c : citizens) {
-    c.moveOneTick(grid);                 // cheap: every tick
+    c.moveOneTick(matrix);                 // cheap: every tick
     if (c.id() % k == phase) c.think();  // expensive: every k-th tick
 }
 ```
@@ -365,7 +365,7 @@ Control speed via **ticks-per-real-second with a catch-up cap**. Add **staggered
 
 1. `SimClock` (integer tick + calendar) and a bare accumulator loop on its own thread. Print `day/hour:minute` each tick. Prove pause/1×/4× work.
 2. Add the `MAX_CATCHUP` guard and the pause gotcha fix (§5.3–5.4). Confirm it degrades gracefully when you deliberately overload `step()`.
-3. Add the snapshot/double-buffer handoff and a minimal UI that renders the grid (§5.2), with interpolation (§5.6).
+3. Add the snapshot/double-buffer handoff and a minimal UI that renders the matrix (§5.2), with interpolation (§5.6).
 4. Add the scheduled-event queue (§5.9) and migrate sparse events (shift end, rent, restock, wake-up) onto it.
 5. Profile. Only then add staggered updates, and only much later consider LOD.
 

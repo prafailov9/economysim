@@ -1,6 +1,6 @@
 package com.ntros;
 
-public interface FineGrainedLifecycle extends Lifecycle {
+public interface ModifiableLifecycle {
 
   void pause();
 

@@ -1,9 +1,9 @@
 package com.ntros.generation;
 
-import com.ntros.world.GridWorld;
+import com.ntros.world.MatrixWorld;
 
 public interface GridGenerator {
 
-  GridWorld generate();
+  MatrixWorld generate();
 
 }
